@@ -1,3 +1,6 @@
-export default function Home() {
-  return <></>;
+
+import { ResumeBuilderClient } from '@/components/resume-builder-client';
+
+export default function HomePage() {
+  return <ResumeBuilderClient />;
 }

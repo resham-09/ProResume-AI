@@ -1,0 +1,538 @@
+'use client';
+
+import React, { useState } from 'react';
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+import { FileText, Layers, Mail, Wand2, Settings2, Download, PlusCircle, Trash2, Edit3, GripVertical, Eye, Palette, Brain, Sparkles, Info } from 'lucide-react';
+import { ResumeData, ResumeSection, ResumeEntry, SectionType, initialResumeData, initialProfileData, initialSectionsData } from '@/types/resume';
+import { SortableSectionItem } from '@/components/sortable-section-item';
+import { SortableEntryItem } from '@/components/sortable-entry-item';
+
+import { optimizeResumeForAts, AtsOptimizationOutput } from '@/ai/flows/ats-optimization';
+import { getContentSuggestions, ContentSuggestionsOutput } from '@/ai/flows/content-suggestions';
+
+
+export function ResumeBuilderClient() {
+  const [resumeData, setResumeData] = useState<ResumeData>(initialResumeData);
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+  const [isEditingProfile, setIsEditingProfile] = useState<boolean>(false);
+  
+  const [atsModalOpen, setAtsModalOpen] = useState(false);
+  const [atsResult, setAtsResult] = useState<AtsOptimizationOutput | null>(null);
+  const [atsLoading, setAtsLoading] = useState(false);
+
+  const [suggestionsModalOpen, setSuggestionsModalOpen] = useState(false);
+  const [suggestionsResult, setSuggestionsResult] = useState<ContentSuggestionsOutput | null>(null);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionTarget, setSuggestionTarget] = useState<{sectionType: string, existingContent: string} | null>(null);
+
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleSectionDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setResumeData((prev) => {
+        const oldIndex = prev.sections.findIndex((s) => s.id === active.id);
+        const newIndex = prev.sections.findIndex((s) => s.id === over.id);
+        return { ...prev, sections: arrayMove(prev.sections, oldIndex, newIndex) };
+      });
+    }
+  };
+
+  const handleEntryDragEnd = (sectionId: string, event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setResumeData((prev) => {
+        const sectionIndex = prev.sections.findIndex(s => s.id === sectionId);
+        if (sectionIndex === -1) return prev;
+
+        const newSections = [...prev.sections];
+        const section = newSections[sectionIndex];
+        
+        const oldEntryIndex = section.entries.findIndex(e => e.id === active.id);
+        const newEntryIndex = section.entries.findIndex(e => e.id === over.id);
+        
+        section.entries = arrayMove(section.entries, oldEntryIndex, newEntryIndex);
+        return { ...prev, sections: newSections };
+      });
+    }
+  };
+
+  const handleProfileChange = (field: keyof ResumeData['profile'], value: string) => {
+    setResumeData(prev => ({ ...prev, profile: { ...prev.profile, [field]: value } }));
+  };
+
+  const handleSectionChange = (sectionId: string, field: keyof ResumeSection, value: string) => {
+    setResumeData(prev => ({
+      ...prev,
+      sections: prev.sections.map(s => s.id === sectionId ? { ...s, [field]: value } : s)
+    }));
+  };
+  
+  const handleEntryChange = (sectionId: string, entryId: string, field: keyof ResumeEntry, value: string) => {
+    setResumeData(prev => ({
+      ...prev,
+      sections: prev.sections.map(s => {
+        if (s.id === sectionId) {
+          return {
+            ...s,
+            entries: s.entries.map(e => e.id === entryId ? { ...e, [field]: value } : e)
+          };
+        }
+        return s;
+      })
+    }));
+  };
+
+  const addSection = () => {
+    const newSection: ResumeSection = {
+      id: `section-${Date.now()}`,
+      title: 'New Section',
+      type: 'custom',
+      entries: [],
+    };
+    setResumeData(prev => ({ ...prev, sections: [...prev.sections, newSection] }));
+    setSelectedSectionId(newSection.id);
+    setSelectedEntryId(null);
+    setIsEditingProfile(false);
+  };
+
+  const deleteSection = (sectionId: string) => {
+    setResumeData(prev => ({ ...prev, sections: prev.sections.filter(s => s.id !== sectionId) }));
+    if (selectedSectionId === sectionId) {
+      setSelectedSectionId(null);
+      setSelectedEntryId(null);
+    }
+  };
+
+  const addEntry = (sectionId: string) => {
+    const newEntry: ResumeEntry = {
+      id: `entry-${Date.now()}`,
+      title: 'New Entry',
+      description: '',
+    };
+    setResumeData(prev => ({
+      ...prev,
+      sections: prev.sections.map(s => {
+        if (s.id === sectionId) {
+          return { ...s, entries: [...s.entries, newEntry] };
+        }
+        return s;
+      })
+    }));
+    setSelectedEntryId(newEntry.id);
+  };
+
+  const deleteEntry = (sectionId: string, entryId: string) => {
+    setResumeData(prev => ({
+      ...prev,
+      sections: prev.sections.map(s => {
+        if (s.id === sectionId) {
+          return { ...s, entries: s.entries.filter(e => e.id !== entryId) };
+        }
+        return s;
+      })
+    }));
+    if (selectedEntryId === entryId) {
+      setSelectedEntryId(null);
+    }
+  };
+
+  const selectedSection = resumeData.sections.find(s => s.id === selectedSectionId);
+  const selectedEntry = selectedSection?.entries.find(e => e.id === selectedEntryId);
+
+  const generateResumeText = () => {
+    let text = `Name: ${resumeData.profile.fullName}\nEmail: ${resumeData.profile.email}\nPhone: ${resumeData.profile.phone}\nLinkedIn: ${resumeData.profile.linkedin}\nWebsite: ${resumeData.profile.website}\nAddress: ${resumeData.profile.address}\n\n`;
+    resumeData.sections.forEach(section => {
+      text += `--- ${section.title.toUpperCase()} ---\n`;
+      if (section.type === 'summary' && section.content) {
+        text += `${section.content}\n`;
+      } else {
+        section.entries.forEach(entry => {
+          text += `${entry.title || ''}${entry.subtitle ? ` - ${entry.subtitle}` : ''}\n`;
+          if (entry.location) text += `${entry.location}\n`;
+          if (entry.startDate || entry.endDate) text += `${entry.startDate || ''} - ${entry.endDate || ''}\n`;
+          if (entry.description) text += `${entry.description}\n`;
+          text += '\n';
+        });
+      }
+      text += '\n';
+    });
+    return text;
+  };
+  
+  const handleAtsCheck = async () => {
+    setAtsLoading(true);
+    setAtsResult(null);
+    setAtsModalOpen(true);
+    try {
+      const resumeText = generateResumeText();
+      const result = await optimizeResumeForAts({ resumeText });
+      setAtsResult(result);
+    } catch (error) {
+      console.error("ATS Optimization Error:", error);
+      setAtsResult({ optimizedResume: "Error fetching suggestions.", suggestions: ["Could not connect to AI service."] });
+    } finally {
+      setAtsLoading(false);
+    }
+  };
+
+  const handleContentSuggestions = async (sectionType: string, existingContent: string) => {
+    setSuggestionsLoading(true);
+    setSuggestionsResult(null);
+    setSuggestionTarget({sectionType, existingContent});
+    setSuggestionsModalOpen(true);
+    try {
+      const result = await getContentSuggestions({ sectionType, existingContent, jobDescription: "" }); // Add job description input later
+      setSuggestionsResult(result);
+    } catch (error) {
+      console.error("Content Suggestion Error:", error);
+      setSuggestionsResult({ suggestions: ["Error fetching suggestions."], actionVerbs: [], keywords: [] });
+    } finally {
+      setSuggestionsLoading(false);
+    }
+  };
+
+
+  const exportResume = (format: 'pdf' | 'docx' | 'txt') => {
+    if (format === 'txt') {
+      const resumeText = generateResumeText();
+      const blob = new Blob([resumeText], { type: 'text/plain' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${resumeData.metadata.title.replace(/\s+/g, '_')}.txt`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else {
+      alert(`${format.toUpperCase()} export is not yet implemented.`);
+    }
+  };
+
+
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleSectionDragEnd}>
+    <TooltipProvider>
+      <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-8rem)]">
+        {/* Left Panel: Sections & Tools */}
+        <Card className="w-full lg:w-1/3 shadow-xl flex flex-col">
+          <CardHeader>
+            <CardTitle className="font-headline flex items-center gap-2"><FileText /> Resume Structure</CardTitle>
+            <CardDescription>Organize and manage your resume sections.</CardDescription>
+          </CardHeader>
+          <Separator />
+          <CardContent className="py-4 flex-grow flex flex-col gap-4">
+            <Button variant="outline" onClick={() => { setIsEditingProfile(true); setSelectedSectionId(null); setSelectedEntryId(null); }} className="w-full justify-start gap-2">
+              <Edit3 className="h-4 w-4" /> Edit Profile
+            </Button>
+            <ScrollArea className="flex-grow pr-3">
+              <SortableContext items={resumeData.sections.map(s => s.id)} strategy={verticalListSortingStrategy}>
+                {resumeData.sections.map((section) => (
+                  <SortableSectionItem key={section.id} id={section.id} 
+                    onClick={() => { setSelectedSectionId(section.id); setSelectedEntryId(null); setIsEditingProfile(false); }}
+                    onDelete={() => deleteSection(section.id)}
+                    title={section.title}
+                    isActive={selectedSectionId === section.id && !isEditingProfile}
+                  />
+                ))}
+              </SortableContext>
+            </ScrollArea>
+            <Button onClick={addSection} className="w-full gap-2">
+              <PlusCircle className="h-4 w-4" /> Add Section
+            </Button>
+          </CardContent>
+          <Separator />
+          <CardFooter className="p-4 flex flex-col gap-2">
+             <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="outline" className="w-full justify-start gap-2"><Palette className="h-4 w-4 text-accent" />Choose Template</Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader><DialogTitle>Template Library</DialogTitle></DialogHeader>
+                  <p className="py-4">Template selection will be available here. Choose from professionally designed templates.</p>
+                  <img data-ai-hint="resume template" src="https://placehold.co/400x550.png" alt="Template preview" className="rounded-md border"/>
+                </DialogContent>
+              </Dialog>
+            <Button variant="outline" onClick={handleAtsCheck} className="w-full justify-start gap-2">
+              <Brain className="h-4 w-4 text-primary" /> ATS Optimization
+            </Button>
+            <Button variant="outline" onClick={() => handleContentSuggestions(selectedSection?.type || 'general', selectedSection?.content || '')} className="w-full justify-start gap-2">
+              <Sparkles className="h-4 w-4 text-yellow-500" /> AI Content Suggestions
+            </Button>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="default" className="w-full justify-start gap-2"><Download className="h-4 w-4" /> Export Resume</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader><DialogTitle>Export Options</DialogTitle></DialogHeader>
+                <div className="grid grid-cols-3 gap-4 py-4">
+                  <Button onClick={() => exportResume('pdf')}>PDF</Button>
+                  <Button onClick={() => exportResume('docx')}>DOCX</Button>
+                  <Button onClick={() => exportResume('txt')}>TXT</Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </CardFooter>
+        </Card>
+
+        {/* Center Panel: Editor */}
+        <Card className="w-full lg:w-1/3 shadow-xl flex flex-col">
+          <CardHeader>
+            <CardTitle className="font-headline flex items-center gap-2"><Edit3 /> Editor</CardTitle>
+            <CardDescription>
+              {isEditingProfile ? "Edit your personal information." : selectedSection ? `Editing: ${selectedSection.title}` : "Select a section or profile to edit."}
+            </CardDescription>
+          </CardHeader>
+          <Separator/>
+          <ScrollArea className="flex-grow">
+          <CardContent className="p-6 space-y-6">
+            {isEditingProfile && resumeData.profile && (
+              <div className="space-y-4">
+                <div><Label htmlFor="fullName">Full Name</Label><Input id="fullName" value={resumeData.profile.fullName} onChange={e => handleProfileChange('fullName', e.target.value)} /></div>
+                <div><Label htmlFor="email">Email</Label><Input id="email" type="email" value={resumeData.profile.email} onChange={e => handleProfileChange('email', e.target.value)} /></div>
+                <div><Label htmlFor="phone">Phone</Label><Input id="phone" value={resumeData.profile.phone} onChange={e => handleProfileChange('phone', e.target.value)} /></div>
+                <div><Label htmlFor="linkedin">LinkedIn Profile URL</Label><Input id="linkedin" value={resumeData.profile.linkedin} onChange={e => handleProfileChange('linkedin', e.target.value)} /></div>
+                <div><Label htmlFor="website">Portfolio/Website URL</Label><Input id="website" value={resumeData.profile.website} onChange={e => handleProfileChange('website', e.target.value)} /></div>
+                <div><Label htmlFor="address">Address</Label><Input id="address" value={resumeData.profile.address} onChange={e => handleProfileChange('address', e.target.value)} /></div>
+              </div>
+            )}
+            {selectedSection && !isEditingProfile && (
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor={`sectionTitle-${selectedSection.id}`}>Section Title</Label>
+                  <Input id={`sectionTitle-${selectedSection.id}`} value={selectedSection.title} onChange={e => handleSectionChange(selectedSection.id, 'title', e.target.value)} />
+                </div>
+                {selectedSection.type === 'summary' && (
+                  <div>
+                    <Label htmlFor={`sectionContent-${selectedSection.id}`}>Content</Label>
+                    <Textarea id={`sectionContent-${selectedSection.id}`} value={selectedSection.content || ''} onChange={e => handleSectionChange(selectedSection.id, 'content', e.target.value)} rows={10} />
+                  </div>
+                )}
+                {(selectedSection.type !== 'summary' && selectedSection.type !== 'profile') && (
+                  <div className="space-y-3">
+                    <h4 className="font-medium text-md">Entries:</h4>
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => handleEntryDragEnd(selectedSection.id, e)}>
+                      <SortableContext items={selectedSection.entries.map(entry => entry.id)} strategy={verticalListSortingStrategy}>
+                        {selectedSection.entries.map(entry => (
+                          <SortableEntryItem 
+                            key={entry.id} 
+                            id={entry.id} 
+                            title={entry.title || 'Untitled Entry'} 
+                            isActive={selectedEntryId === entry.id}
+                            onClick={() => setSelectedEntryId(entry.id)}
+                            onDelete={() => deleteEntry(selectedSection.id, entry.id)}
+                          />
+                        ))}
+                      </SortableContext>
+                    </DndContext>
+                    <Button variant="outline" size="sm" onClick={() => addEntry(selectedSection.id)} className="w-full gap-1">
+                      <PlusCircle className="h-3 w-3" /> Add Entry
+                    </Button>
+                  </div>
+                )}
+                {selectedEntry && (selectedSection.type !== 'summary' && selectedSection.type !== 'profile') && (
+                  <Card className="p-4 bg-secondary/50 mt-4">
+                    <h5 className="font-semibold mb-3">Edit Entry: {selectedEntry.title}</h5>
+                    <div className="space-y-3">
+                      <div><Label htmlFor={`entryTitle-${selectedEntry.id}`}>Title</Label><Input id={`entryTitle-${selectedEntry.id}`} value={selectedEntry.title || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'title', e.target.value)} /></div>
+                      { (selectedSection.type === 'experience' || selectedSection.type === 'education' || selectedSection.type === 'projects') && 
+                        <div><Label htmlFor={`entrySubtitle-${selectedEntry.id}`}>Subtitle (Company/School/etc.)</Label><Input id={`entrySubtitle-${selectedEntry.id}`} value={selectedEntry.subtitle || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'subtitle', e.target.value)} /></div>
+                      }
+                      { (selectedSection.type === 'experience' || selectedSection.type === 'education' || selectedSection.type === 'projects') && 
+                        <div><Label htmlFor={`entryLocation-${selectedEntry.id}`}>Location</Label><Input id={`entryLocation-${selectedEntry.id}`} value={selectedEntry.location || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'location', e.target.value)} /></div>
+                      }
+                      { (selectedSection.type === 'experience' || selectedSection.type === 'education' || selectedSection.type === 'projects') && 
+                        <div className="grid grid-cols-2 gap-3">
+                          <div><Label htmlFor={`entryStartDate-${selectedEntry.id}`}>Start Date</Label><Input id={`entryStartDate-${selectedEntry.id}`} value={selectedEntry.startDate || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'startDate', e.target.value)} placeholder="e.g., Jan 2020"/></div>
+                          <div><Label htmlFor={`entryEndDate-${selectedEntry.id}`}>End Date</Label><Input id={`entryEndDate-${selectedEntry.id}`} value={selectedEntry.endDate || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'endDate', e.target.value)} placeholder="e.g., Present or Dec 2022"/></div>
+                        </div>
+                      }
+                      <div><Label htmlFor={`entryDescription-${selectedEntry.id}`}>Description/Bullet Points</Label><Textarea id={`entryDescription-${selectedEntry.id}`} value={selectedEntry.description || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'description', e.target.value)} rows={5} /></div>
+                     <Button variant="outline" size="sm" onClick={() => handleContentSuggestions(selectedSection.type, selectedEntry.description || '')}>
+                        <Sparkles className="h-4 w-4 mr-2 text-yellow-500" /> Get AI Suggestions for this entry
+                      </Button>
+                    </div>
+                  </Card>
+                )}
+              </div>
+            )}
+            {!isEditingProfile && !selectedSection && (
+              <div className="text-center text-muted-foreground py-10">
+                <Info className="mx-auto h-12 w-12 mb-4" />
+                <p>Select a section from the left panel to edit its content, or edit your profile information.</p>
+              </div>
+            )}
+          </CardContent>
+          </ScrollArea>
+        </Card>
+
+        {/* Right Panel: Preview */}
+        <Card className="w-full lg:w-1/3 shadow-xl flex flex-col">
+          <CardHeader>
+            <CardTitle className="font-headline flex items-center gap-2"><Eye /> Resume Preview</CardTitle>
+            <CardDescription>This is how your resume will look. Select a template to change its appearance.</CardDescription>
+          </CardHeader>
+          <Separator />
+          <ScrollArea className="flex-grow">
+          <CardContent className="p-6 bg-white text-black A4-aspect-ratio-container print-container"> {/* Simulating white paper */}
+            <div className="prose prose-sm max-w-none"> {/* Using prose for basic typography */}
+              <div className="text-center mb-6">
+                <h1 className="font-headline text-3xl font-bold !mb-1">{resumeData.profile.fullName}</h1>
+                <p className="text-xs !mt-0">
+                  {resumeData.profile.email} | {resumeData.profile.phone} | {resumeData.profile.linkedin} {resumeData.profile.website && `| ${resumeData.profile.website}`}
+                </p>
+                <p className="text-xs !mt-0">{resumeData.profile.address}</p>
+              </div>
+
+              {resumeData.sections.map(section => (
+                <div key={section.id} className="mb-4">
+                  <h2 className="font-headline text-lg font-semibold border-b-2 border-gray-300 pb-1 mb-2">{section.title}</h2>
+                  {section.type === 'summary' && <p className="text-sm">{section.content}</p>}
+                  {section.entries.map(entry => (
+                    <div key={entry.id} className="mb-3 text-sm">
+                      <h3 className="font-semibold">{entry.title} {entry.subtitle && <span className="font-normal italic">- {entry.subtitle}</span>}</h3>
+                      {(entry.location || entry.startDate || entry.endDate) && (
+                        <p className="text-xs text-gray-600">
+                          {entry.location}
+                          {(entry.location && (entry.startDate || entry.endDate)) && " | "}
+                          {entry.startDate} {entry.endDate && ` - ${entry.endDate}`}
+                        </p>
+                      )}
+                      {entry.description && (
+                        <ul className="list-disc pl-5 mt-1">
+                          {entry.description.split('\n').map((line, idx) => line.trim() && <li key={idx}>{line.replace(/^•\s*/, '')}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+          </ScrollArea>
+        </Card>
+      </div>
+
+      {/* ATS Optimization Modal */}
+      <Dialog open={atsModalOpen} onOpenChange={setAtsModalOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>ATS Optimization Report</DialogTitle>
+          </DialogHeader>
+          {atsLoading && <p>Loading report...</p>}
+          {atsResult && (
+            <ScrollArea className="max-h-[60vh] mt-4">
+              <div className="space-y-4">
+                <div>
+                  <h3 className="font-semibold mb-2">Suggestions:</h3>
+                  <ul className="list-disc pl-5 space-y-1 text-sm">
+                    {atsResult.suggestions.map((s, i) => <li key={i}>{s}</li>)}
+                  </ul>
+                </div>
+                <Separator />
+                <div>
+                  <h3 className="font-semibold mb-2">Optimized Resume (Preview):</h3>
+                  <pre className="whitespace-pre-wrap bg-muted p-3 rounded-md text-xs">{atsResult.optimizedResume}</pre>
+                </div>
+              </div>
+            </ScrollArea>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setAtsModalOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Content Suggestions Modal */}
+      <Dialog open={suggestionsModalOpen} onOpenChange={setSuggestionsModalOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>AI Content Suggestions for {suggestionTarget?.sectionType}</DialogTitle>
+            <DialogDescription>Review these suggestions and incorporate them into your resume.</DialogDescription>
+          </DialogHeader>
+          {suggestionsLoading && <p>Loading suggestions...</p>}
+          {suggestionsResult && (
+             <ScrollArea className="max-h-[60vh] mt-4">
+              <div className="space-y-6">
+                <div>
+                  <h3 className="font-semibold text-md mb-2">Content Ideas:</h3>
+                  <ul className="list-disc pl-5 space-y-2 text-sm bg-secondary/30 p-3 rounded-md">
+                    {suggestionsResult.suggestions.map((s, i) => <li key={i}>{s}</li>)}
+                  </ul>
+                </div>
+                {suggestionsResult.actionVerbs.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold text-md mb-2">Suggested Action Verbs:</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {suggestionsResult.actionVerbs.map((verb, i) => (
+                        <Badge key={i} variant="secondary" className="cursor-pointer" onClick={() => navigator.clipboard.writeText(verb)}>{verb}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {suggestionsResult.keywords.length > 0 && (
+                   <div>
+                    <h3 className="font-semibold text-md mb-2">Relevant Keywords:</h3>
+                     <div className="flex flex-wrap gap-2">
+                      {suggestionsResult.keywords.map((keyword, i) => (
+                        <Badge key={i} variant="outline" className="cursor-pointer" onClick={() => navigator.clipboard.writeText(keyword)}>{keyword}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+          )}
+           <DialogFooter className="mt-4">
+            <Button onClick={() => setSuggestionsModalOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <style jsx global>{`
+        .A4-aspect-ratio-container {
+          // aspect-ratio: 210 / 297; /* A4 paper aspect ratio */
+          // max-width: 100%;
+          // max-height: calc(100vh - 16rem); /* Adjust based on surrounding UI */
+          // margin: auto;
+          // box-shadow: 0 0 10px rgba(0,0,0,0.1);
+          overflow-y: auto; /* Needed for content overflow */
+        }
+        .print-container h1, .print-container h2, .print-container h3 {
+          font-family: var(--font-space-grotesk), sans-serif; /* Ensure headline font is applied */
+        }
+        .print-container p, .print-container li, .print-container div {
+           font-family: var(--font-pt-sans), sans-serif; /* Ensure body font is applied */
+        }
+      `}</style>
+    </TooltipProvider>
+    </DndContext>
+  );
+}
+
+
+// Helper components for SortableContext if needed
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { Badge } from './ui/badge';
+
+// SortableSectionItem and SortableEntryItem would be defined here or imported
+// For brevity, they are conceptual placeholders in this combined file.
+
