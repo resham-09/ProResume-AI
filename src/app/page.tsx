@@ -46,7 +46,7 @@ export default function LandingPage() {
       icon: <Linkedin className="h-8 w-8 text-primary" />,
       title: "LinkedIn Import",
       description: "Quickly populate your resume by importing data from your LinkedIn profile.",
-      link: "/resume-builder", // Assuming import happens in builder
+      link: "/resume-builder",
       linkText: "Import Profile"
     }
   ];
@@ -61,7 +61,7 @@ export default function LandingPage() {
               Craft Your Future with ProResume AI
             </h1>
             <p className="text-lg md:text-xl text-foreground mb-8 max-w-2xl mx-auto">
-              Build a professional, ATS-friendly resume in minutes. Let our AI guide you to create a standout application that lands you interviews.
+              Unlock your career potential. Build a professional, ATS-friendly resume in minutes with our AI-powered tools and land more interviews.
             </p>
             <Link href="/resume-builder">
               <Button size="lg" className="font-semibold text-lg px-8 py-6 shadow-lg hover:shadow-xl transition-shadow">
