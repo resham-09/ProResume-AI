@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useId } from 'react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 
@@ -21,6 +21,7 @@ import { SortableEntryItem } from '@/components/sortable-entry-item';
 
 import { optimizeResumeForAts, AtsOptimizationOutput } from '@/ai/flows/ats-optimization';
 import { getContentSuggestions, ContentSuggestionsOutput } from '@/ai/flows/content-suggestions';
+import { Badge } from './ui/badge';
 
 
 export function ResumeBuilderClient() {
@@ -37,6 +38,8 @@ export function ResumeBuilderClient() {
   const [suggestionsResult, setSuggestionsResult] = useState<ContentSuggestionsOutput | null>(null);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [suggestionTarget, setSuggestionTarget] = useState<{sectionType: string, existingContent: string} | null>(null);
+
+  const dndId = useId();
 
 
   const sensors = useSensors(
@@ -229,7 +232,7 @@ export function ResumeBuilderClient() {
 
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleSectionDragEnd}>
+    <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleSectionDragEnd}>
     <TooltipProvider>
       <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-8rem)]">
         {/* Left Panel: Sections & Tools */}
@@ -274,7 +277,7 @@ export function ResumeBuilderClient() {
             <Button variant="outline" onClick={handleAtsCheck} className="w-full justify-start gap-2">
               <Brain className="h-4 w-4 text-primary" /> ATS Optimization
             </Button>
-            <Button variant="outline" onClick={() => handleContentSuggestions(selectedSection?.type || 'general', selectedSection?.content || '')} className="w-full justify-start gap-2">
+            <Button variant="outline" onClick={() => handleContentSuggestions(selectedSection?.type || 'general', selectedSection?.content || selectedEntry?.description || '')} className="w-full justify-start gap-2">
               <Sparkles className="h-4 w-4 text-yellow-500" /> AI Content Suggestions
             </Button>
             <Dialog>
@@ -324,6 +327,9 @@ export function ResumeBuilderClient() {
                   <div>
                     <Label htmlFor={`sectionContent-${selectedSection.id}`}>Content</Label>
                     <Textarea id={`sectionContent-${selectedSection.id}`} value={selectedSection.content || ''} onChange={e => handleSectionChange(selectedSection.id, 'content', e.target.value)} rows={10} />
+                     <Button variant="outline" size="sm" onClick={() => handleContentSuggestions(selectedSection.type, selectedSection.content || '')} className="mt-2">
+                        <Sparkles className="h-4 w-4 mr-2 text-yellow-500" /> Get AI Suggestions for this section
+                      </Button>
                   </div>
                 )}
                 {(selectedSection.type !== 'summary' && selectedSection.type !== 'profile') && (
@@ -353,20 +359,20 @@ export function ResumeBuilderClient() {
                     <h5 className="font-semibold mb-3">Edit Entry: {selectedEntry.title}</h5>
                     <div className="space-y-3">
                       <div><Label htmlFor={`entryTitle-${selectedEntry.id}`}>Title</Label><Input id={`entryTitle-${selectedEntry.id}`} value={selectedEntry.title || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'title', e.target.value)} /></div>
-                      { (selectedSection.type === 'experience' || selectedSection.type === 'education' || selectedSection.type === 'projects') && 
+                      { (selectedSection.type === 'experience' || selectedSection.type === 'education' || selectedSection.type === 'projects' || selectedSection.type === 'custom') && 
                         <div><Label htmlFor={`entrySubtitle-${selectedEntry.id}`}>Subtitle (Company/School/etc.)</Label><Input id={`entrySubtitle-${selectedEntry.id}`} value={selectedEntry.subtitle || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'subtitle', e.target.value)} /></div>
                       }
-                      { (selectedSection.type === 'experience' || selectedSection.type === 'education' || selectedSection.type === 'projects') && 
+                      { (selectedSection.type === 'experience' || selectedSection.type === 'education' || selectedSection.type === 'projects' || selectedSection.type === 'custom') && 
                         <div><Label htmlFor={`entryLocation-${selectedEntry.id}`}>Location</Label><Input id={`entryLocation-${selectedEntry.id}`} value={selectedEntry.location || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'location', e.target.value)} /></div>
                       }
-                      { (selectedSection.type === 'experience' || selectedSection.type === 'education' || selectedSection.type === 'projects') && 
+                      { (selectedSection.type === 'experience' || selectedSection.type === 'education' || selectedSection.type === 'projects' || selectedSection.type === 'custom') && 
                         <div className="grid grid-cols-2 gap-3">
                           <div><Label htmlFor={`entryStartDate-${selectedEntry.id}`}>Start Date</Label><Input id={`entryStartDate-${selectedEntry.id}`} value={selectedEntry.startDate || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'startDate', e.target.value)} placeholder="e.g., Jan 2020"/></div>
                           <div><Label htmlFor={`entryEndDate-${selectedEntry.id}`}>End Date</Label><Input id={`entryEndDate-${selectedEntry.id}`} value={selectedEntry.endDate || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'endDate', e.target.value)} placeholder="e.g., Present or Dec 2022"/></div>
                         </div>
                       }
                       <div><Label htmlFor={`entryDescription-${selectedEntry.id}`}>Description/Bullet Points</Label><Textarea id={`entryDescription-${selectedEntry.id}`} value={selectedEntry.description || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'description', e.target.value)} rows={5} /></div>
-                     <Button variant="outline" size="sm" onClick={() => handleContentSuggestions(selectedSection.type, selectedEntry.description || '')}>
+                     <Button variant="outline" size="sm" onClick={() => handleContentSuggestions(selectedSection.type, selectedEntry.description || '')} className="mt-2">
                         <Sparkles className="h-4 w-4 mr-2 text-yellow-500" /> Get AI Suggestions for this entry
                       </Button>
                     </div>
@@ -526,14 +532,3 @@ export function ResumeBuilderClient() {
     </DndContext>
   );
 }
-
-
-// Helper components for SortableContext if needed
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Badge } from './ui/badge';
-
-// SortableSectionItem and SortableEntryItem would be defined here or imported
-// For brevity, they are conceptual placeholders in this combined file.
-
-
