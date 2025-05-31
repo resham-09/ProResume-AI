@@ -1,7 +1,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle, FileText, Wand2, Cpu, Layers, Users, BarChart3, ShieldCheck } from "lucide-react";
+import { Wand2, Cpu, Layers, FileText, Eye, Linkedin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -35,6 +35,20 @@ export default function LandingPage() {
       link: "/resume-builder",
       linkText: "Customize Resume"
     },
+    {
+      icon: <Eye className="h-8 w-8 text-primary" />,
+      title: "Real-Time Preview",
+      description: "See your resume update live as you build it, ensuring perfection.",
+      link: "/resume-builder",
+      linkText: "Preview As You Go"
+    },
+    {
+      icon: <Linkedin className="h-8 w-8 text-primary" />,
+      title: "LinkedIn Import",
+      description: "Quickly populate your resume by importing data from your LinkedIn profile.",
+      link: "/resume-builder", // Assuming import happens in builder
+      linkText: "Import Profile"
+    }
   ];
 
   return (
@@ -78,7 +92,7 @@ export default function LandingPage() {
                 Everything you need to create a job-winning resume.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {features.map((feature) => (
                 <Card key={feature.title} className="text-center shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
                   <CardHeader className="items-center">
