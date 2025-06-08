@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useId } from 'react';
@@ -14,8 +15,8 @@ import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { FileText, Layers, Mail, Wand2, Settings2, Download, PlusCircle, Trash2, Edit3, GripVertical, Eye, Palette, Brain, Sparkles, Info } from 'lucide-react';
-import { ResumeData, ResumeSection, ResumeEntry, SectionType, initialResumeData, initialProfileData, initialSectionsData } from '@/types/resume';
+import { FileText, Layers, Mail, Wand2, Settings2, Download, PlusCircle, Trash2, Edit3, GripVertical, Eye, Palette, Brain, Sparkles, Info, Phone, Linkedin, Globe, MapPin, Briefcase, GraduationCap, Lightbulb } from 'lucide-react';
+import { ResumeData, ResumeSection, ResumeEntry, SectionType, initialResumeData } from '@/types/resume';
 import { SortableSectionItem } from '@/components/sortable-section-item';
 import { SortableEntryItem } from '@/components/sortable-entry-item';
 
@@ -26,9 +27,9 @@ import { Badge } from './ui/badge';
 
 export function ResumeBuilderClient() {
   const [resumeData, setResumeData] = useState<ResumeData>(initialResumeData);
-  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(resumeData.sections.length > 0 ? resumeData.sections[0].id : null);
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
-  const [isEditingProfile, setIsEditingProfile] = useState<boolean>(false);
+  const [isEditingProfile, setIsEditingProfile] = useState<boolean>(true);
   
   const [atsModalOpen, setAtsModalOpen] = useState(false);
   const [atsResult, setAtsResult] = useState<AtsOptimizationOutput | null>(null);
@@ -230,6 +231,16 @@ export function ResumeBuilderClient() {
     }
   };
 
+  const renderSectionIcon = (sectionType: SectionType | string) => {
+    switch(sectionType) {
+      case 'experience': return <Briefcase className="w-4 h-4 mr-2" />;
+      case 'education': return <GraduationCap className="w-4 h-4 mr-2" />;
+      case 'skills': return <Lightbulb className="w-4 h-4 mr-2" />;
+      case 'projects': return <Layers className="w-4 h-4 mr-2" />;
+      default: return <FileText className="w-4 h-4 mr-2" />;
+    }
+  };
+
 
   return (
     <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleSectionDragEnd}>
@@ -394,43 +405,78 @@ export function ResumeBuilderClient() {
         <Card className="w-full lg:w-1/3 shadow-xl flex flex-col">
           <CardHeader>
             <CardTitle className="font-headline flex items-center gap-2"><Eye /> Resume Preview</CardTitle>
-            <CardDescription>This is how your resume will look. Select a template to change its appearance.</CardDescription>
+            <CardDescription>This is a live preview of your resume. </CardDescription>
           </CardHeader>
           <Separator />
           <ScrollArea className="flex-grow">
-          <CardContent className="p-6 bg-white text-black A4-aspect-ratio-container print-container"> {/* Simulating white paper */}
-            <div className="prose prose-sm max-w-none"> {/* Using prose for basic typography */}
-              <div className="text-center mb-6">
-                <h1 className="font-headline text-3xl font-bold !mb-1">{resumeData.profile.fullName}</h1>
-                <p className="text-xs !mt-0">
-                  {resumeData.profile.email} | {resumeData.profile.phone} | {resumeData.profile.linkedin} {resumeData.profile.website && `| ${resumeData.profile.website}`}
-                </p>
-                <p className="text-xs !mt-0">{resumeData.profile.address}</p>
+          <CardContent className="p-0 bg-card text-card-foreground A4-aspect-ratio-container print-container">
+            <div className="flex min-h-full">
+              {/* Left Column (Blue Background) */}
+              <div className="w-1/3 bg-primary text-primary-foreground p-6 space-y-5 print-exact">
+                {/* Profile Name & Title */}
+                <div className="text-center mb-6">
+                  {/* Placeholder for an avatar image if desired in future */}
+                  {/* <img src="https://placehold.co/100x100.png" alt="Profile" className="rounded-full mx-auto mb-3 w-24 h-24 border-2 border-primary-foreground/50" /> */}
+                  <h1 className="text-2xl font-bold !mb-0.5">{resumeData.profile.fullName}</h1>
+                  {/* Assuming a professional title might be added to profile data later */}
+                  <p className="text-sm font-light">Professional Title</p> 
+                </div>
+
+                {/* Contact Info */}
+                <div className="space-y-2 text-xs">
+                  <h2 className="text-sm font-semibold uppercase tracking-wider border-b border-primary-foreground/30 pb-1 mb-2">Contact</h2>
+                  {resumeData.profile.phone && <div className="flex items-center gap-2"><Phone className="w-3 h-3" /> {resumeData.profile.phone}</div>}
+                  {resumeData.profile.email && <div className="flex items-center gap-2"><Mail className="w-3 h-3" /> {resumeData.profile.email}</div>}
+                  {resumeData.profile.address && <div className="flex items-center gap-2"><MapPin className="w-3 h-3" /> {resumeData.profile.address}</div>}
+                  {resumeData.profile.linkedin && <div className="flex items-center gap-2"><Linkedin className="w-3 h-3" /> {resumeData.profile.linkedin}</div>}
+                  {resumeData.profile.website && <div className="flex items-center gap-2"><Globe className="w-3 h-3" /> {resumeData.profile.website}</div>}
+                </div>
+
+                {/* Skills Section */}
+                {resumeData.sections.filter(s => s.type === 'skills').map(section => (
+                  <div key={section.id} className="text-xs">
+                    <h2 className="text-sm font-semibold uppercase tracking-wider border-b border-primary-foreground/30 pb-1 mb-2">{section.title}</h2>
+                    <ul className="space-y-1">
+                      {section.entries.map(entry => (
+                        <li key={entry.id}>{entry.title}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
 
-              {resumeData.sections.map(section => (
-                <div key={section.id} className="mb-4">
-                  <h2 className="font-headline text-lg font-semibold border-b-2 border-gray-300 pb-1 mb-2">{section.title}</h2>
-                  {section.type === 'summary' && <p className="text-sm">{section.content}</p>}
-                  {section.entries.map(entry => (
-                    <div key={entry.id} className="mb-3 text-sm">
-                      <h3 className="font-semibold">{entry.title} {entry.subtitle && <span className="font-normal italic">- {entry.subtitle}</span>}</h3>
-                      {(entry.location || entry.startDate || entry.endDate) && (
-                        <p className="text-xs text-gray-600">
-                          {entry.location}
-                          {(entry.location && (entry.startDate || entry.endDate)) && " | "}
-                          {entry.startDate} {entry.endDate && ` - ${entry.endDate}`}
-                        </p>
-                      )}
-                      {entry.description && (
-                        <ul className="list-disc pl-5 mt-1">
-                          {entry.description.split('\n').map((line, idx) => line.trim() && <li key={idx}>{line.replace(/^•\s*/, '')}</li>)}
-                        </ul>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ))}
+              {/* Right Column (White Background) */}
+              <div className="w-2/3 bg-card text-card-foreground p-8 space-y-6 text-sm">
+                {/* Summary Section */}
+                {resumeData.sections.filter(s => s.type === 'summary').map(section => (
+                  <div key={section.id}>
+                    <h2 className="text-lg font-bold text-primary border-b-2 border-primary pb-1 mb-2 flex items-center">{renderSectionIcon(section.type)} {section.title}</h2>
+                    <p className="text-xs leading-relaxed">{section.content}</p>
+                  </div>
+                ))}
+
+                {/* Other Sections (Experience, Education, Projects, Custom) */}
+                {resumeData.sections.filter(s => s.type !== 'summary' && s.type !== 'skills' && s.type !== 'profile').map(section => (
+                  <div key={section.id}>
+                    <h2 className="text-lg font-bold text-primary border-b-2 border-primary pb-1 mb-2 flex items-center">{renderSectionIcon(section.type)} {section.title}</h2>
+                    {section.entries.map(entry => (
+                      <div key={entry.id} className="mb-4">
+                        <h3 className="text-base font-semibold">{entry.title}</h3>
+                        {entry.subtitle && <p className="text-xs font-medium text-muted-foreground">{entry.subtitle}</p>}
+                        <div className="flex justify-between text-xs text-muted-foreground mt-0.5">
+                          <span>{entry.location}</span>
+                          <span>{entry.startDate} {entry.endDate && ` - ${entry.endDate}`}</span>
+                        </div>
+                        {entry.description && (
+                          <ul className="list-disc pl-5 mt-1 text-xs space-y-0.5">
+                            {entry.description.split('\n').map((line, idx) => line.trim() && <li key={idx}>{line.replace(/^•\s*/, '')}</li>)}
+                          </ul>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
           </CardContent>
           </ScrollArea>
@@ -514,21 +560,44 @@ export function ResumeBuilderClient() {
       </Dialog>
       <style jsx global>{`
         .A4-aspect-ratio-container {
-          // aspect-ratio: 210 / 297; /* A4 paper aspect ratio */
-          // max-width: 100%;
-          // max-height: calc(100vh - 16rem); /* Adjust based on surrounding UI */
-          // margin: auto;
-          // box-shadow: 0 0 10px rgba(0,0,0,0.1);
-          overflow-y: auto; /* Needed for content overflow */
+          overflow-y: auto; 
         }
-        .print-container h1, .print-container h2, .print-container h3 {
-          font-family: var(--font-space-grotesk), sans-serif; /* Ensure headline font is applied */
+        .print-container h1, .print-container h2, .print-container h3, .print-container p, .print-container li, .print-container div {
+           font-family: 'PT Sans', sans-serif; /* Using body font for preview consistency for now */
         }
-        .print-container p, .print-container li, .print-container div {
-           font-family: var(--font-pt-sans), sans-serif; /* Ensure body font is applied */
+        .print-container h1, .print-container h2 { /* More specific headline font usage */
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          .print-container, .print-container * {
+            visibility: visible;
+          }
+          .print-container {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: auto;
+            margin: 0;
+            padding: 0;
+            border: none;
+            box-shadow: none;
+          }
+          .print-exact {
+            -webkit-print-color-adjust: exact; 
+            print-color-adjust: exact;
+          }
+          /* Hide elements not part of the preview for printing */
+          .lg\\:w-1\\/3:not(.print-container), .lg\\:flex-row > .lg\\:w-1\\/3:first-child, .lg\\:flex-row > .lg\\:w-1\\/3:nth-child(2) {
+            display: none !important;
+          }
         }
       `}</style>
     </TooltipProvider>
     </DndContext>
   );
 }
+
