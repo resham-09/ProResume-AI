@@ -1,4 +1,5 @@
 
+import 'dotenv/config'; // Ensures .env variables are loaded for this module
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 
@@ -20,3 +21,4 @@ export const ai = genkit({
   // It does not directly relate to the API key issue.
   model: 'googleai/gemini-2.0-flash',
 });
+
