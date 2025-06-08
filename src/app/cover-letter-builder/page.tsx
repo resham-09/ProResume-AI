@@ -8,9 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Mail, Download, Palette, Sparkles, FileText, User, Building, CalendarDays, Edit3 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { Mail, Download, Palette, Sparkles, FileText, User, Building, CalendarDays, Edit3, Briefcase, Brain } from "lucide-react";
 import Image from "next/image";
 import { useToast } from "@/hooks/use-toast";
+import { getCoverLetterSuggestions, CoverLetterSuggestionsOutput } from '@/ai/flows/cover-letter-suggestions';
 
 export default function CoverLetterBuilderPage() {
   const { toast } = useToast();
@@ -39,6 +43,13 @@ Sincerely,
     selectedTemplate: 'modern',
   });
 
+  const [jobDetailsForAI, setJobDetailsForAI] = useState('');
+  const [userSkillsForAI, setUserSkillsForAI] = useState('');
+
+  const [suggestionsModalOpen, setSuggestionsModalOpen] = useState(false);
+  const [suggestionsResult, setSuggestionsResult] = useState<CoverLetterSuggestionsOutput | null>(null);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -48,20 +59,45 @@ Sincerely,
     setFormData(prev => ({ ...prev, [name]: value }));
   };
   
-  const handleGenerateAISuggestion = () => {
-    toast({
-      title: "AI Assistant",
-      description: "AI writing suggestions would be generated here based on your input and job details. This feature is coming soon!",
-    });
+  const handleGenerateAISuggestion = async () => {
+    setSuggestionsLoading(true);
+    setSuggestionsResult(null);
+    setSuggestionsModalOpen(true);
+    try {
+      const result = await getCoverLetterSuggestions({
+        jobTitle: jobDetailsForAI, // Assuming jobDetailsForAI contains the job title primarily
+        companyName: formData.companyName,
+        userSkills: userSkillsForAI,
+        currentLetterBody: formData.letterBody,
+      });
+      setSuggestionsResult(result);
+    } catch (error) {
+      console.error("Cover Letter Suggestion Error:", error);
+      toast({
+        variant: "destructive",
+        title: "AI Assistant Error",
+        description: "Could not fetch suggestions. Please try again later.",
+      });
+      setSuggestionsResult({ suggestions: ["Error fetching suggestions."], strongerPhrases: [], keywordsToInclude: [] });
+    } finally {
+      setSuggestionsLoading(false);
+    }
   };
 
   const handleDownload = () => {
-     toast({
-      title: "Download Cover Letter",
-      description: "The cover letter would be prepared for download (PDF/DOCX). This feature is in progress!",
+    const filename = `${formData.yourName || 'CoverLetter'}_${formData.companyName || 'Company'}.txt`;
+    const blob = new Blob([formData.letterBody], { type: 'text/plain;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast({
+      title: "Download Successful",
+      description: `Cover letter downloaded as ${filename}.`,
     });
   };
-
 
   const templates = [
     { id: "modern", name: "Modern Elegance", imageUrl: "https://placehold.co/200x280.png", dataAiHint: "letter modern" },
@@ -71,7 +107,6 @@ Sincerely,
 
   const selectedTemplatePreview = templates.find(t => t.id === formData.selectedTemplate)?.imageUrl || templates[0].imageUrl;
   const selectedTemplateDataAiHint = templates.find(t => t.id === formData.selectedTemplate)?.dataAiHint || templates[0].dataAiHint;
-
 
   return (
     <div className="space-y-8">
@@ -84,7 +119,6 @@ Sincerely,
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Left Panel: Controls & Templates */}
         <Card className="lg:col-span-1 shadow-lg sticky top-24">
           <CardHeader>
             <CardTitle className="font-headline flex items-center gap-2"><Palette /> Design & Options</CardTitle>
@@ -105,16 +139,28 @@ Sincerely,
               </Select>
               <Image data-ai-hint={selectedTemplateDataAiHint} src={selectedTemplatePreview} alt="Selected Template Preview" width={200} height={280} className="rounded border mt-3 mx-auto shadow-md"/>
             </div>
-            <Button variant="outline" className="w-full justify-start gap-2" onClick={handleGenerateAISuggestion}>
-                <Sparkles className="h-4 w-4 text-yellow-500" /> AI Writing Assistant
+            
+            <Card className="p-4 bg-muted/30">
+                 <h3 className="font-semibold text-lg mb-3 flex items-center gap-2"><Brain /> AI Assistant Input</h3>
+                 <div>
+                    <Label htmlFor="jobDetailsForAI">Target Job Title/Description</Label>
+                    <Textarea id="jobDetailsForAI" value={jobDetailsForAI} onChange={(e) => setJobDetailsForAI(e.target.value)} placeholder="e.g., Senior Software Engineer at Tech Solutions Inc. Focus on React and Node.js skills." rows={3}/>
+                 </div>
+                 <div className="mt-3">
+                    <Label htmlFor="userSkillsForAI">Your Key Skills/Experiences for this Role</Label>
+                    <Textarea id="userSkillsForAI" value={userSkillsForAI} onChange={(e) => setUserSkillsForAI(e.target.value)} placeholder="e.g., 5 years in full-stack development, led a team of 3, proficient in cloud platforms." rows={3}/>
+                 </div>
+            </Card>
+
+            <Button variant="outline" className="w-full justify-start gap-2" onClick={handleGenerateAISuggestion} disabled={suggestionsLoading}>
+                <Sparkles className="h-4 w-4 text-yellow-500" /> {suggestionsLoading ? "Getting Suggestions..." : "AI Writing Assistant"}
             </Button>
             <Button className="w-full justify-start gap-2" onClick={handleDownload}>
-                <Download className="h-4 w-4" /> Download Cover Letter
+                <Download className="h-4 w-4" /> Download Cover Letter (TXT)
             </Button>
           </CardContent>
         </Card>
 
-        {/* Right Panel: Editor */}
         <Card className="lg:col-span-2 shadow-lg">
           <CardHeader>
             <CardTitle className="font-headline flex items-center gap-2"><Edit3 /> Compose Your Letter</CardTitle>
@@ -124,75 +170,93 @@ Sincerely,
             <Card className="p-4 bg-muted/30">
                 <h3 className="font-semibold text-lg mb-3 flex items-center gap-2"><User /> Your Information</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <Label htmlFor="yourName">Your Full Name</Label>
-                        <Input id="yourName" name="yourName" value={formData.yourName} onChange={handleInputChange} placeholder="e.g., Jane Doe" />
-                    </div>
-                    <div>
-                        <Label htmlFor="yourEmail">Your Email</Label>
-                        <Input id="yourEmail" name="yourEmail" type="email" value={formData.yourEmail} onChange={handleInputChange} placeholder="e.g., jane.doe@email.com" />
-                    </div>
-                     <div>
-                        <Label htmlFor="yourPhone">Your Phone (Optional)</Label>
-                        <Input id="yourPhone" name="yourPhone" value={formData.yourPhone} onChange={handleInputChange} placeholder="e.g., (555) 123-4567" />
-                    </div>
-                    <div>
-                        <Label htmlFor="yourAddress">Your Address (Optional)</Label>
-                        <Input id="yourAddress" name="yourAddress" value={formData.yourAddress} onChange={handleInputChange} placeholder="e.g., 123 Main St, Anytown, USA" />
-                    </div>
+                    <div><Label htmlFor="yourName">Your Full Name</Label><Input id="yourName" name="yourName" value={formData.yourName} onChange={handleInputChange} placeholder="e.g., Jane Doe" /></div>
+                    <div><Label htmlFor="yourEmail">Your Email</Label><Input id="yourEmail" name="yourEmail" type="email" value={formData.yourEmail} onChange={handleInputChange} placeholder="e.g., jane.doe@email.com" /></div>
+                    <div><Label htmlFor="yourPhone">Your Phone (Optional)</Label><Input id="yourPhone" name="yourPhone" value={formData.yourPhone} onChange={handleInputChange} placeholder="e.g., (555) 123-4567" /></div>
+                    <div><Label htmlFor="yourAddress">Your Address (Optional)</Label><Input id="yourAddress" name="yourAddress" value={formData.yourAddress} onChange={handleInputChange} placeholder="e.g., 123 Main St, Anytown, USA" /></div>
                 </div>
             </Card>
 
             <Card className="p-4 bg-muted/30">
                 <h3 className="font-semibold text-lg mb-3 flex items-center gap-2"><Building /> Recipient & Company</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="recipientName">Recipient Full Name</Label>
-                    <Input id="recipientName" name="recipientName" value={formData.recipientName} onChange={handleInputChange} placeholder="e.g., John Smith or Hiring Team" />
-                  </div>
-                  <div>
-                    <Label htmlFor="recipientTitle">Recipient Title (Optional)</Label>
-                    <Input id="recipientTitle" name="recipientTitle" value={formData.recipientTitle} onChange={handleInputChange} placeholder="e.g., Hiring Manager, HR Director" />
-                  </div>
-                  <div>
-                    <Label htmlFor="companyName">Company Name</Label>
-                    <Input id="companyName" name="companyName" value={formData.companyName} onChange={handleInputChange} placeholder="e.g., Acme Innovations Inc." />
-                  </div>
-                   <div>
-                    <Label htmlFor="companyAddress">Company Address (Optional)</Label>
-                    <Input id="companyAddress" name="companyAddress" value={formData.companyAddress} onChange={handleInputChange} placeholder="e.g., 456 Tech Park, Metropolis" />
-                  </div>
+                  <div><Label htmlFor="recipientName">Recipient Full Name</Label><Input id="recipientName" name="recipientName" value={formData.recipientName} onChange={handleInputChange} placeholder="e.g., John Smith or Hiring Team" /></div>
+                  <div><Label htmlFor="recipientTitle">Recipient Title (Optional)</Label><Input id="recipientTitle" name="recipientTitle" value={formData.recipientTitle} onChange={handleInputChange} placeholder="e.g., Hiring Manager, HR Director" /></div>
+                  <div><Label htmlFor="companyName">Company Name</Label><Input id="companyName" name="companyName" value={formData.companyName} onChange={handleInputChange} placeholder="e.g., Acme Innovations Inc." /></div>
+                  <div><Label htmlFor="companyAddress">Company Address (Optional)</Label><Input id="companyAddress" name="companyAddress" value={formData.companyAddress} onChange={handleInputChange} placeholder="e.g., 456 Tech Park, Metropolis" /></div>
                 </div>
             </Card>
             
             <Card className="p-4 bg-muted/30">
                  <h3 className="font-semibold text-lg mb-3 flex items-center gap-2"><CalendarDays /> Date & Salutation</h3>
-                 <div>
-                    <Label htmlFor="date">Date of Letter</Label>
-                    <Input id="date" name="date" type="date" value={formData.date} onChange={handleInputChange} />
-                  </div>
+                 <div><Label htmlFor="date">Date of Letter</Label><Input id="date" name="date" type="date" value={formData.date} onChange={handleInputChange} /></div>
             </Card>
 
             <div>
               <Label htmlFor="coverLetterBody" className="text-lg font-semibold flex items-center gap-2 mb-2"><FileText /> Letter Content</Label>
-              <Textarea 
-                id="coverLetterBody" 
-                name="letterBody"
-                value={formData.letterBody}
-                onChange={handleInputChange}
-                placeholder="Start writing your cover letter here, or use the AI assistant for suggestions..." 
-                rows={20} 
-                className="border-2 border-input focus:border-primary transition-colors duration-200"
-              />
-               <Button variant="link" size="sm" className="mt-1" onClick={handleGenerateAISuggestion}><Sparkles className="h-3 w-3 mr-1 text-yellow-500" /> Smart suggestions for this section</Button>
+              <Textarea id="coverLetterBody" name="letterBody" value={formData.letterBody} onChange={handleInputChange} placeholder="Start writing your cover letter here..."  rows={20} className="border-2 border-input focus:border-primary transition-colors duration-200" />
+               <Button variant="link" size="sm" className="mt-1" onClick={handleGenerateAISuggestion} disabled={suggestionsLoading}><Sparkles className="h-3 w-3 mr-1 text-yellow-500" /> Smart suggestions for this letter</Button>
             </div>
-           
           </CardContent>
            <CardFooter className="border-t pt-6 flex justify-end">
-            <Button size="lg" onClick={handleDownload}><Download className="mr-2 h-5 w-5" /> Preview & Download</Button>
+            <Button size="lg" onClick={handleDownload}><Download className="mr-2 h-5 w-5" /> Preview & Download (TXT)</Button>
           </CardFooter>
         </Card>
       </div>
+
+      <Dialog open={suggestionsModalOpen} onOpenChange={setSuggestionsModalOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Sparkles className="text-yellow-500" /> AI Cover Letter Suggestions</DialogTitle>
+            <DialogDescription>Review these AI-powered suggestions to enhance your cover letter.</DialogDescription>
+          </DialogHeader>
+          {suggestionsLoading && <div className="py-10 text-center">Loading suggestions...</div>}
+          {suggestionsResult && !suggestionsLoading && (
+             <ScrollArea className="max-h-[60vh] mt-4 pr-3">
+              <div className="space-y-6">
+                {suggestionsResult.suggestions.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold text-md mb-2">General Suggestions:</h3>
+                    <ul className="list-disc pl-5 space-y-2 text-sm bg-secondary/30 p-3 rounded-md">
+                      {suggestionsResult.suggestions.map((s, i) => <li key={`sugg-${i}`}>{s}</li>)}
+                    </ul>
+                  </div>
+                )}
+                {suggestionsResult.strongerPhrases.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold text-md mb-2">Stronger Phrases:</h3>
+                    <div className="space-y-3">
+                      {suggestionsResult.strongerPhrases.map((phrase, i) => (
+                        <Card key={`phrase-${i}`} className="p-3 text-sm">
+                          <p className="text-muted-foreground">Original: <span className="italic">"{phrase.original}"</span></p>
+                          <p className="mt-1">Suggested: <span className="font-medium text-primary">"{phrase.suggested}"</span></p>
+                           <Button variant="outline" size="sm" className="mt-2 text-xs" onClick={() => {navigator.clipboard.writeText(phrase.suggested); toast({title: "Copied to clipboard!"})}}>Copy Suggestion</Button>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {suggestionsResult.keywordsToInclude.length > 0 && (
+                   <div>
+                    <h3 className="font-semibold text-md mb-2">Keywords to Consider Including:</h3>
+                     <div className="flex flex-wrap gap-2">
+                      {suggestionsResult.keywordsToInclude.map((keyword, i) => (
+                        <Badge key={`keyword-${i}`} variant="outline" className="cursor-pointer" onClick={() => {navigator.clipboard.writeText(keyword); toast({title: "Copied to clipboard!"})}}>{keyword}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                 {suggestionsResult.suggestions.length === 0 && suggestionsResult.strongerPhrases.length === 0 && suggestionsResult.keywordsToInclude.length === 0 && (
+                    <p className="text-muted-foreground text-center py-5">No specific suggestions at this time. Your letter looks good, or you can try adding more details for the AI!</p>
+                 )}
+              </div>
+            </ScrollArea>
+          )}
+           <DialogFooter className="mt-6">
+            <Button onClick={() => setSuggestionsModalOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

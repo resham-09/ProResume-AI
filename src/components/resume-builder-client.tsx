@@ -23,6 +23,7 @@ import { SortableEntryItem } from '@/components/sortable-entry-item';
 import { optimizeResumeForAts, AtsOptimizationOutput } from '@/ai/flows/ats-optimization';
 import { getContentSuggestions, ContentSuggestionsOutput } from '@/ai/flows/content-suggestions';
 import { Badge } from './ui/badge';
+import { useToast } from '@/hooks/use-toast';
 
 
 export function ResumeBuilderClient() {
@@ -39,6 +40,8 @@ export function ResumeBuilderClient() {
   const [suggestionsResult, setSuggestionsResult] = useState<ContentSuggestionsOutput | null>(null);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [suggestionTarget, setSuggestionTarget] = useState<{sectionType: string, existingContent: string} | null>(null);
+  const [jobDescriptionForSuggestions, setJobDescriptionForSuggestions] = useState<string>('');
+  const { toast } = useToast();
 
   const dndId = useId();
 
@@ -193,6 +196,7 @@ export function ResumeBuilderClient() {
       setAtsResult(result);
     } catch (error) {
       console.error("ATS Optimization Error:", error);
+      toast({ variant: "destructive", title: "ATS Check Error", description: "Could not connect to AI service." });
       setAtsResult({ optimizedResume: "Error fetching suggestions.", suggestions: ["Could not connect to AI service."] });
     } finally {
       setAtsLoading(false);
@@ -205,10 +209,15 @@ export function ResumeBuilderClient() {
     setSuggestionTarget({sectionType, existingContent});
     setSuggestionsModalOpen(true);
     try {
-      const result = await getContentSuggestions({ sectionType, existingContent, jobDescription: "" }); // Add job description input later
+      const result = await getContentSuggestions({ 
+        sectionType, 
+        existingContent, 
+        jobDescription: jobDescriptionForSuggestions 
+      });
       setSuggestionsResult(result);
     } catch (error) {
       console.error("Content Suggestion Error:", error);
+      toast({ variant: "destructive", title: "AI Suggestion Error", description: "Could not connect to AI service." });
       setSuggestionsResult({ suggestions: ["Error fetching suggestions."], actionVerbs: [], keywords: [] });
     } finally {
       setSuggestionsLoading(false);
@@ -219,15 +228,17 @@ export function ResumeBuilderClient() {
   const exportResume = (format: 'pdf' | 'docx' | 'txt') => {
     if (format === 'txt') {
       const resumeText = generateResumeText();
-      const blob = new Blob([resumeText], { type: 'text/plain' });
+      const filename = `${resumeData.metadata.title.replace(/\s+/g, '_') || 'resume'}.txt`;
+      const blob = new Blob([resumeText], { type: 'text/plain;charset=utf-8' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `${resumeData.metadata.title.replace(/\s+/g, '_')}.txt`;
+      link.download = filename;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      toast({ title: "Download Successful", description: `Resume downloaded as ${filename}.`});
     } else {
-      alert(`${format.toUpperCase()} export is not yet implemented.`);
+       toast({ variant: "default", title: "Coming Soon!", description: `${format.toUpperCase()} export is planned for a future update.` });
     }
   };
 
@@ -274,22 +285,37 @@ export function ResumeBuilderClient() {
             </Button>
           </CardContent>
           <Separator />
-          <CardFooter className="p-4 flex flex-col gap-2">
+           <CardHeader className="pt-4 pb-2">
+             <CardTitle className="font-headline text-lg flex items-center gap-2"><Wand2 /> AI & Export Tools</CardTitle>
+           </CardHeader>
+          <CardContent className="pt-2 pb-4 flex flex-col gap-3">
+             <div>
+                <Label htmlFor="jobDescriptionForSuggestions" className="text-xs font-medium">Optional: Job Description for Tailored AI Suggestions</Label>
+                <Textarea 
+                    id="jobDescriptionForSuggestions"
+                    value={jobDescriptionForSuggestions}
+                    onChange={(e) => setJobDescriptionForSuggestions(e.target.value)}
+                    placeholder="Paste job description here to get more relevant AI suggestions for your resume sections..."
+                    rows={3}
+                    className="mt-1 text-xs"
+                />
+            </div>
              <Dialog>
                 <DialogTrigger asChild>
                   <Button variant="outline" className="w-full justify-start gap-2"><Palette className="h-4 w-4 text-accent" />Choose Template</Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader><DialogTitle>Template Library</DialogTitle></DialogHeader>
-                  <p className="py-4">Template selection will be available here. Choose from professionally designed templates.</p>
+                  <p className="py-4">Template selection will be available here. For now, a default professional template is used. More templates and customization options are coming soon!</p>
                   <img data-ai-hint="resume template" src="https://placehold.co/400x550.png" alt="Template preview" className="rounded-md border"/>
+                   <DialogFooter><Button onClick={() => toast({title: "Noted!", description: "Template feature is under active development."})}>Okay</Button></DialogFooter>
                 </DialogContent>
               </Dialog>
-            <Button variant="outline" onClick={handleAtsCheck} className="w-full justify-start gap-2">
-              <Brain className="h-4 w-4 text-primary" /> ATS Optimization
+            <Button variant="outline" onClick={handleAtsCheck} className="w-full justify-start gap-2" disabled={atsLoading}>
+              <Brain className="h-4 w-4 text-primary" /> {atsLoading ? "Checking ATS..." : "ATS Optimization Check"}
             </Button>
-            <Button variant="outline" onClick={() => handleContentSuggestions(selectedSection?.type || 'general', selectedSection?.content || selectedEntry?.description || '')} className="w-full justify-start gap-2">
-              <Sparkles className="h-4 w-4 text-yellow-500" /> AI Content Suggestions
+            <Button variant="outline" onClick={() => handleContentSuggestions(selectedSection?.type || 'general', selectedSection?.content || selectedEntry?.description || '')} className="w-full justify-start gap-2" disabled={suggestionsLoading}>
+              <Sparkles className="h-4 w-4 text-yellow-500" /> {suggestionsLoading ? "Getting Suggestions..." : "AI Content Suggestions"}
             </Button>
             <Dialog>
               <DialogTrigger asChild>
@@ -297,14 +323,15 @@ export function ResumeBuilderClient() {
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader><DialogTitle>Export Options</DialogTitle></DialogHeader>
-                <div className="grid grid-cols-3 gap-4 py-4">
-                  <Button onClick={() => exportResume('pdf')}>PDF</Button>
-                  <Button onClick={() => exportResume('docx')}>DOCX</Button>
-                  <Button onClick={() => exportResume('txt')}>TXT</Button>
+                 <DialogDescription>Select your desired export format.</DialogDescription>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-4">
+                  <Button onClick={() => exportResume('txt')} className="w-full">TXT</Button>
+                  <Button onClick={() => exportResume('pdf')} className="w-full" variant="outline">PDF (Soon)</Button>
+                  <Button onClick={() => exportResume('docx')} className="w-full" variant="outline">DOCX (Soon)</Button>
                 </div>
               </DialogContent>
             </Dialog>
-          </CardFooter>
+          </CardContent>
         </Card>
 
         {/* Center Panel: Editor */}
@@ -338,8 +365,8 @@ export function ResumeBuilderClient() {
                   <div>
                     <Label htmlFor={`sectionContent-${selectedSection.id}`}>Content</Label>
                     <Textarea id={`sectionContent-${selectedSection.id}`} value={selectedSection.content || ''} onChange={e => handleSectionChange(selectedSection.id, 'content', e.target.value)} rows={10} />
-                     <Button variant="outline" size="sm" onClick={() => handleContentSuggestions(selectedSection.type, selectedSection.content || '')} className="mt-2">
-                        <Sparkles className="h-4 w-4 mr-2 text-yellow-500" /> Get AI Suggestions for this section
+                     <Button variant="outline" size="sm" onClick={() => handleContentSuggestions(selectedSection.type, selectedSection.content || '')} className="mt-2" disabled={suggestionsLoading}>
+                        <Sparkles className="h-4 w-4 mr-2 text-yellow-500" /> {suggestionsLoading ? "Loading..." : "Get AI Suggestions"}
                       </Button>
                   </div>
                 )}
@@ -383,8 +410,8 @@ export function ResumeBuilderClient() {
                         </div>
                       }
                       <div><Label htmlFor={`entryDescription-${selectedEntry.id}`}>Description/Bullet Points</Label><Textarea id={`entryDescription-${selectedEntry.id}`} value={selectedEntry.description || ''} onChange={e => handleEntryChange(selectedSection.id, selectedEntry.id, 'description', e.target.value)} rows={5} /></div>
-                     <Button variant="outline" size="sm" onClick={() => handleContentSuggestions(selectedSection.type, selectedEntry.description || '')} className="mt-2">
-                        <Sparkles className="h-4 w-4 mr-2 text-yellow-500" /> Get AI Suggestions for this entry
+                     <Button variant="outline" size="sm" onClick={() => handleContentSuggestions(selectedSection.type, selectedEntry.description || '')} className="mt-2" disabled={suggestionsLoading}>
+                        <Sparkles className="h-4 w-4 mr-2 text-yellow-500" /> {suggestionsLoading ? "Loading..." : "Get AI Suggestions"}
                       </Button>
                     </div>
                   </Card>
@@ -413,16 +440,11 @@ export function ResumeBuilderClient() {
             <div className="flex min-h-full">
               {/* Left Column (Blue Background) */}
               <div className="w-1/3 bg-primary text-primary-foreground p-6 space-y-5 print-exact">
-                {/* Profile Name & Title */}
                 <div className="text-center mb-6">
-                  {/* Placeholder for an avatar image if desired in future */}
-                  {/* <img src="https://placehold.co/100x100.png" alt="Profile" className="rounded-full mx-auto mb-3 w-24 h-24 border-2 border-primary-foreground/50" /> */}
                   <h1 className="text-2xl font-bold !mb-0.5">{resumeData.profile.fullName}</h1>
-                  {/* Assuming a professional title might be added to profile data later */}
-                  <p className="text-sm font-light">Professional Title</p> 
+                  <p className="text-sm font-light">Professional Title Placeholder</p> 
                 </div>
 
-                {/* Contact Info */}
                 <div className="space-y-2 text-xs">
                   <h2 className="text-sm font-semibold uppercase tracking-wider border-b border-primary-foreground/30 pb-1 mb-2">Contact</h2>
                   {resumeData.profile.phone && <div className="flex items-center gap-2"><Phone className="w-3 h-3" /> {resumeData.profile.phone}</div>}
@@ -432,30 +454,28 @@ export function ResumeBuilderClient() {
                   {resumeData.profile.website && <div className="flex items-center gap-2"><Globe className="w-3 h-3" /> {resumeData.profile.website}</div>}
                 </div>
 
-                {/* Skills Section */}
                 {resumeData.sections.filter(s => s.type === 'skills').map(section => (
                   <div key={section.id} className="text-xs">
                     <h2 className="text-sm font-semibold uppercase tracking-wider border-b border-primary-foreground/30 pb-1 mb-2">{section.title}</h2>
-                    <ul className="space-y-1">
+                    <ul className="space-y-1 pl-1">
                       {section.entries.map(entry => (
                         <li key={entry.id}>{entry.title}</li>
                       ))}
                     </ul>
+                     {section.entries.length === 0 && <p className="text-xs text-primary-foreground/70 italic">No skills listed.</p>}
                   </div>
                 ))}
               </div>
 
               {/* Right Column (White Background) */}
               <div className="w-2/3 bg-card text-card-foreground p-8 space-y-6 text-sm">
-                {/* Summary Section */}
                 {resumeData.sections.filter(s => s.type === 'summary').map(section => (
                   <div key={section.id}>
                     <h2 className="text-lg font-bold text-primary border-b-2 border-primary pb-1 mb-2 flex items-center">{renderSectionIcon(section.type)} {section.title}</h2>
-                    <p className="text-xs leading-relaxed">{section.content}</p>
+                    <p className="text-xs leading-relaxed">{section.content || <span className="italic text-muted-foreground">No summary provided.</span>}</p>
                   </div>
                 ))}
 
-                {/* Other Sections (Experience, Education, Projects, Custom) */}
                 {resumeData.sections.filter(s => s.type !== 'summary' && s.type !== 'skills' && s.type !== 'profile').map(section => (
                   <div key={section.id}>
                     <h2 className="text-lg font-bold text-primary border-b-2 border-primary pb-1 mb-2 flex items-center">{renderSectionIcon(section.type)} {section.title}</h2>
@@ -472,8 +492,10 @@ export function ResumeBuilderClient() {
                             {entry.description.split('\n').map((line, idx) => line.trim() && <li key={idx}>{line.replace(/^•\s*/, '')}</li>)}
                           </ul>
                         )}
+                         {!entry.description && section.type !== 'custom' && <p className="text-xs italic text-muted-foreground mt-1">No description provided for this entry.</p>}
                       </div>
                     ))}
+                    {section.entries.length === 0 && <p className="text-xs italic text-muted-foreground">No entries in this section.</p>}
                   </div>
                 ))}
               </div>
@@ -487,27 +509,29 @@ export function ResumeBuilderClient() {
       <Dialog open={atsModalOpen} onOpenChange={setAtsModalOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>ATS Optimization Report</DialogTitle>
+            <DialogTitle className="flex items-center gap-2"><Brain className="text-primary"/>ATS Optimization Report</DialogTitle>
+             <DialogDescription>Review suggestions to improve your resume's compatibility with Applicant Tracking Systems.</DialogDescription>
           </DialogHeader>
-          {atsLoading && <p>Loading report...</p>}
-          {atsResult && (
-            <ScrollArea className="max-h-[60vh] mt-4">
+          {atsLoading && <div className="py-10 text-center">Loading report...</div>}
+          {atsResult && !atsLoading && (
+            <ScrollArea className="max-h-[60vh] mt-4 pr-3">
               <div className="space-y-4">
                 <div>
                   <h3 className="font-semibold mb-2">Suggestions:</h3>
-                  <ul className="list-disc pl-5 space-y-1 text-sm">
+                  <ul className="list-disc pl-5 space-y-1 text-sm bg-secondary/30 p-3 rounded-md">
                     {atsResult.suggestions.map((s, i) => <li key={i}>{s}</li>)}
+                     {atsResult.suggestions.length === 0 && <li className="italic">No specific suggestions from the AI at this time.</li>}
                   </ul>
                 </div>
                 <Separator />
                 <div>
                   <h3 className="font-semibold mb-2">Optimized Resume (Preview):</h3>
-                  <pre className="whitespace-pre-wrap bg-muted p-3 rounded-md text-xs">{atsResult.optimizedResume}</pre>
+                  <pre className="whitespace-pre-wrap bg-muted p-3 rounded-md text-xs max-h-60 overflow-auto">{atsResult.optimizedResume}</pre>
                 </div>
               </div>
             </ScrollArea>
           )}
-          <DialogFooter>
+          <DialogFooter className="mt-6">
             <Button onClick={() => setAtsModalOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
@@ -517,43 +541,51 @@ export function ResumeBuilderClient() {
       <Dialog open={suggestionsModalOpen} onOpenChange={setSuggestionsModalOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>AI Content Suggestions for {suggestionTarget?.sectionType}</DialogTitle>
-            <DialogDescription>Review these suggestions and incorporate them into your resume.</DialogDescription>
+            <DialogTitle className="flex items-center gap-2"><Sparkles className="text-yellow-500" /> AI Content Suggestions for {suggestionTarget?.sectionType}</DialogTitle>
+            <DialogDescription>
+                {jobDescriptionForSuggestions ? "Suggestions tailored to the job description you provided. " : "General suggestions. "}
+                Review and incorporate them into your resume.
+            </DialogDescription>
           </DialogHeader>
-          {suggestionsLoading && <p>Loading suggestions...</p>}
-          {suggestionsResult && (
-             <ScrollArea className="max-h-[60vh] mt-4">
+          {suggestionsLoading && <div className="py-10 text-center">Loading suggestions...</div>}
+          {suggestionsResult && !suggestionsLoading && (
+             <ScrollArea className="max-h-[60vh] mt-4 pr-3">
               <div className="space-y-6">
+                {suggestionsResult.suggestions.length > 0 && (
                 <div>
-                  <h3 className="font-semibold text-md mb-2">Content Ideas:</h3>
+                  <h3 className="font-semibold text-md mb-2">Content Ideas & Improvements:</h3>
                   <ul className="list-disc pl-5 space-y-2 text-sm bg-secondary/30 p-3 rounded-md">
-                    {suggestionsResult.suggestions.map((s, i) => <li key={i}>{s}</li>)}
+                    {suggestionsResult.suggestions.map((s, i) => <li key={`sugg-${i}`}>{s}</li>)}
                   </ul>
                 </div>
+                )}
                 {suggestionsResult.actionVerbs.length > 0 && (
                   <div>
                     <h3 className="font-semibold text-md mb-2">Suggested Action Verbs:</h3>
                     <div className="flex flex-wrap gap-2">
                       {suggestionsResult.actionVerbs.map((verb, i) => (
-                        <Badge key={i} variant="secondary" className="cursor-pointer" onClick={() => navigator.clipboard.writeText(verb)}>{verb}</Badge>
+                        <Badge key={`verb-${i}`} variant="secondary" className="cursor-pointer" onClick={() => {navigator.clipboard.writeText(verb); toast({title: "Copied Action Verb!"})}}>{verb}</Badge>
                       ))}
                     </div>
                   </div>
                 )}
                 {suggestionsResult.keywords.length > 0 && (
                    <div>
-                    <h3 className="font-semibold text-md mb-2">Relevant Keywords:</h3>
+                    <h3 className="font-semibold text-md mb-2">Relevant Keywords (from Job Description if provided):</h3>
                      <div className="flex flex-wrap gap-2">
                       {suggestionsResult.keywords.map((keyword, i) => (
-                        <Badge key={i} variant="outline" className="cursor-pointer" onClick={() => navigator.clipboard.writeText(keyword)}>{keyword}</Badge>
+                        <Badge key={`keyword-${i}`} variant="outline" className="cursor-pointer" onClick={() => {navigator.clipboard.writeText(keyword); toast({title: "Copied Keyword!"})}}>{keyword}</Badge>
                       ))}
                     </div>
                   </div>
                 )}
+                {suggestionsResult.suggestions.length === 0 && suggestionsResult.actionVerbs.length === 0 && suggestionsResult.keywords.length === 0 && (
+                    <p className="text-muted-foreground text-center py-5">No specific suggestions from the AI at this time. Try refining your input or the job description.</p>
+                 )}
               </div>
             </ScrollArea>
           )}
-           <DialogFooter className="mt-4">
+           <DialogFooter className="mt-6">
             <Button onClick={() => setSuggestionsModalOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
