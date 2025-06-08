@@ -1,18 +1,68 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Layers, Palette, PencilRuler, Briefcase, GraduationCap, SparklesIcon } from "lucide-react";
+import { Layers, Palette, PencilRuler, Briefcase, GraduationCap, SparklesIcon, LayoutDashboard } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 export default function TemplatesPage() {
   const templates = [
-    { id: "classic-prof", name: "Classic Professional", description: "A timeless, elegant design ideal for corporate and traditional roles.", imageUrl: "https://placehold.co/300x424.png", dataAiHint: "resume classic professional", icon: <Briefcase className="w-5 h-5 text-primary" /> },
-    { id: "modern-min", name: "Modern Minimalist", description: "Clean lines and a contemporary feel, perfect for tech and modern industries.", imageUrl: "https://placehold.co/300x424.png", dataAiHint: "resume modern minimalist", icon: <PencilRuler className="w-5 h-5 text-primary" /> },
-    { id: "creative-show", name: "Creative Showcase", description: "Visually engaging with space for portfolio elements, suited for designers and artists.", imageUrl: "https://placehold.co/300x424.png", dataAiHint: "resume creative visual", icon: <Palette className="w-5 h-5 text-primary" /> },
-    { id: "academic-cv", name: "Academic CV", description: "Structured for comprehensive information, ideal for research and academic positions.", imageUrl: "https://placehold.co/300x424.png", dataAiHint: "resume academic cv", icon: <GraduationCap className="w-5 h-5 text-primary" /> },
-    { id: "tech-focused", name: "Tech Innovator", description: "Highlights skills and projects, designed for software engineers and IT professionals.", imageUrl: "https://placehold.co/300x424.png", dataAiHint: "resume tech engineer", icon: <SparklesIcon className="w-5 h-5 text-primary" /> },
-    { id: "bold-statement", name: "Bold Statement", description: "Makes an impact with strong typography and a confident layout.", imageUrl: "https://placehold.co/300x424.png", dataAiHint: "resume bold modern", icon: <Layers className="w-5 h-5 text-primary" /> },
+    { 
+      id: "proresume-signature-blue", 
+      name: "ProResume Signature Blue", 
+      description: "Our signature two-column design with a professional blue sidebar. Highlights skills and contact info effectively.", 
+      imageUrl: "https://placehold.co/300x424.png", 
+      dataAiHint: "resume professional blue sidebar", 
+      icon: <LayoutDashboard className="w-5 h-5 text-primary" /> 
+    },
+    { 
+      id: "classic-prof", 
+      name: "Modern Minimalist CV", 
+      description: "A sleek, single-column minimalist design for contemporary roles. Clean, focused, and professional.", 
+      imageUrl: "https://placehold.co/300x424.png", 
+      dataAiHint: "resume modern minimalist single-column", 
+      icon: <PencilRuler className="w-5 h-5 text-primary" /> 
+    },
+    { 
+      id: "modern-min", 
+      name: "Contemporary Structure", 
+      description: "Clean lines and a balanced feel, perfect for tech and modern industries with a clear flow.", 
+      imageUrl: "https://placehold.co/300x424.png", 
+      dataAiHint: "resume modern structured", 
+      icon: <PencilRuler className="w-5 h-5 text-primary" /> 
+    },
+    { 
+      id: "creative-show", 
+      name: "Creative Showcase", 
+      description: "Visually engaging with space for portfolio elements, suited for designers and artists.", 
+      imageUrl: "https://placehold.co/300x424.png", 
+      dataAiHint: "resume creative visual portfolio", 
+      icon: <Palette className="w-5 h-5 text-primary" /> 
+    },
+    { 
+      id: "academic-cv", 
+      name: "Academic CV", 
+      description: "Structured for comprehensive information, ideal for research and academic positions.", 
+      imageUrl: "https://placehold.co/300x424.png", 
+      dataAiHint: "resume academic research", 
+      icon: <GraduationCap className="w-5 h-5 text-primary" /> 
+    },
+    { 
+      id: "tech-focused", 
+      name: "Tech Innovator", 
+      description: "Highlights skills and projects, designed for software engineers and IT professionals.", 
+      imageUrl: "https://placehold.co/300x424.png", 
+      dataAiHint: "resume tech engineer skills", 
+      icon: <SparklesIcon className="w-5 h-5 text-primary" /> 
+    },
+    { 
+      id: "bold-statement", 
+      name: "Bold Statement", 
+      description: "Makes an impact with strong typography and a confident layout.", 
+      imageUrl: "https://placehold.co/300x424.png", 
+      dataAiHint: "resume bold modern impact", 
+      icon: <Layers className="w-5 h-5 text-primary" /> 
+    },
   ];
 
   return (
