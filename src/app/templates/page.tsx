@@ -20,7 +20,7 @@ export default function TemplatesPage() {
       name: "Modern Minimalist CV", 
       description: "A sleek, single-column minimalist design for contemporary roles. Clean, focused, and professional.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume minimalist modern", 
+      dataAiHint: "resume minimalist", 
       icon: <PencilRuler className="w-5 h-5 text-primary" /> 
     },
     { 
@@ -28,7 +28,7 @@ export default function TemplatesPage() {
       name: "Contemporary Structure", 
       description: "Clean lines and a balanced feel, perfect for tech and modern industries with a clear flow.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume modern structured", 
+      dataAiHint: "resume modern", 
       icon: <PencilRuler className="w-5 h-5 text-primary" /> 
     },
     { 
@@ -36,7 +36,7 @@ export default function TemplatesPage() {
       name: "Creative Showcase", 
       description: "Visually engaging with space for portfolio elements, suited for designers and artists.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume creative portfolio", 
+      dataAiHint: "resume creative", 
       icon: <Palette className="w-5 h-5 text-primary" /> 
     },
     { 
@@ -44,7 +44,7 @@ export default function TemplatesPage() {
       name: "Academic CV", 
       description: "Structured for comprehensive information, ideal for research and academic positions.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume academic research", 
+      dataAiHint: "resume academic", 
       icon: <GraduationCap className="w-5 h-5 text-primary" /> 
     },
     { 
@@ -52,7 +52,7 @@ export default function TemplatesPage() {
       name: "Tech Innovator", 
       description: "Highlights skills and projects, designed for software engineers and IT professionals.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume tech skills", 
+      dataAiHint: "resume tech", 
       icon: <SparklesIcon className="w-5 h-5 text-primary" /> 
     },
     { 
@@ -60,19 +60,31 @@ export default function TemplatesPage() {
       name: "Bold Statement", 
       description: "Makes an impact with strong typography and a confident layout.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume bold impact", 
+      dataAiHint: "resume bold", 
       icon: <Layers className="w-5 h-5 text-primary" /> 
     },
   ];
 
   return (
     <div className="space-y-10">
-      <div className="text-center">
-        <Layers className="mx-auto h-12 w-12 text-primary mb-4" />
-        <h1 className="font-headline text-4xl font-bold text-primary">Resume Templates</h1>
-        <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
-          Choose from a variety of professionally designed templates. Each one is crafted to be ATS-friendly and customizable to your needs.
-        </p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+        <div className="text-left">
+          <Layers className="h-12 w-12 text-primary mb-4" />
+          <h1 className="font-headline text-4xl font-bold text-primary">Resume Templates</h1>
+          <p className="text-lg text-muted-foreground mt-2 max-w-xl">
+            Choose from a variety of professionally designed templates. Each one is crafted to be ATS-friendly and customizable to your needs.
+          </p>
+        </div>
+        <div className="flex justify-center md:justify-end">
+          <Image 
+            src="https://placehold.co/500x350.png" 
+            alt="Resume template examples"
+            width={500}
+            height={350}
+            className="rounded-lg shadow-xl border"
+            data-ai-hint="template collage"
+          />
+        </div>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -109,4 +121,3 @@ export default function TemplatesPage() {
     </div>
   );
 }
-
