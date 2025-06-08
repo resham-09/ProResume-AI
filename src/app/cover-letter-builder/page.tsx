@@ -199,7 +199,8 @@ Sincerely,
             </div>
           </CardContent>
            <CardFooter className="border-t pt-6 flex justify-end">
-            <Button size="lg" onClick={handleDownload}><Download className="mr-2 h-5 w-5" /> Preview & Download (TXT)</Button>
+             {/* The redundant download button was here and has been removed */}
+             <p className="text-sm text-muted-foreground">Use the "Download Cover Letter (TXT)" option in the left panel to save your work.</p>
           </CardFooter>
         </Card>
       </div>
