@@ -36,7 +36,7 @@ export default function TemplatesPage() {
       name: "Creative Showcase", 
       description: "Visually engaging with space for portfolio elements, suited for designers and artists. May use unique layouts or color.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "creative design", 
+      dataAiHint: "creative pink", 
       icon: <Palette className="w-5 h-5 text-primary" /> 
     },
     { 
