@@ -12,7 +12,7 @@ export default function TemplatesPage() {
       name: "ProResume Signature Blue", 
       description: "Our signature two-column design with a professional blue sidebar. Highlights skills and contact info effectively.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume professional blue sidebar", 
+      dataAiHint: "resume blue sidebar", 
       icon: <LayoutDashboard className="w-5 h-5 text-primary" /> 
     },
     { 
@@ -20,7 +20,7 @@ export default function TemplatesPage() {
       name: "Modern Minimalist CV", 
       description: "A sleek, single-column minimalist design for contemporary roles. Clean, focused, and professional.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume modern minimalist single-column", 
+      dataAiHint: "resume minimalist modern", 
       icon: <PencilRuler className="w-5 h-5 text-primary" /> 
     },
     { 
@@ -36,7 +36,7 @@ export default function TemplatesPage() {
       name: "Creative Showcase", 
       description: "Visually engaging with space for portfolio elements, suited for designers and artists.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume creative visual portfolio", 
+      dataAiHint: "resume creative portfolio", 
       icon: <Palette className="w-5 h-5 text-primary" /> 
     },
     { 
@@ -52,7 +52,7 @@ export default function TemplatesPage() {
       name: "Tech Innovator", 
       description: "Highlights skills and projects, designed for software engineers and IT professionals.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume tech engineer skills", 
+      dataAiHint: "resume tech skills", 
       icon: <SparklesIcon className="w-5 h-5 text-primary" /> 
     },
     { 
@@ -60,7 +60,7 @@ export default function TemplatesPage() {
       name: "Bold Statement", 
       description: "Makes an impact with strong typography and a confident layout.", 
       imageUrl: "https://placehold.co/300x424.png", 
-      dataAiHint: "resume bold modern impact", 
+      dataAiHint: "resume bold impact", 
       icon: <Layers className="w-5 h-5 text-primary" /> 
     },
   ];
@@ -109,3 +109,4 @@ export default function TemplatesPage() {
     </div>
   );
 }
+
